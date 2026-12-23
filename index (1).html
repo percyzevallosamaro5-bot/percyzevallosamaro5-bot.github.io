@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#20443a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>Mi recetario de cocina</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Inter:wght@400;600&display=swap">
+<style>
+/* Diseño: pizarra de menú: cabecera, filtros, lista de platos, formulario en hoja */
+:root{--bg:#f3f6f2;--card:#fff;--fg:#1d2b24;--mute:#5b6b62;--line:#d5ded7;--pizarra:#20443a;--sobre:#f4f7f1;--aji:#b97400;--mal:#b3261e;--disp:"Fraunces",Georgia,serif;--body:"Inter",system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111815;--card:#19231f;--fg:#e8eee9;--mute:#9db0a5;--line:#2c3b34;--pizarra:#24493e;--aji:#f0b440;--mal:#ff8a80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#111815;--card:#19231f;--fg:#e8eee9;--mute:#9db0a5;--line:#2c3b34;--pizarra:#24493e;--aji:#f0b440;--mal:#ff8a80;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--body);padding-bottom:90px}
+.w{max-width:640px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{background:var(--pizarra);color:var(--sobre);padding-block:22px}
+h1,h2,h3{font-family:var(--disp);margin:0;text-wrap:balance}
+h1{font-size:28px}header p{margin:4px 0 0;opacity:.85}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 14px;cursor:pointer}
+button[aria-pressed="true"],.pri{background:var(--pizarra);color:var(--sobre);border-color:var(--pizarra)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--aji);outline-offset:2px}
+input,select,textarea{width:100%;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px}
+label{display:block;font-weight:600;margin-top:12px}
+.plato{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:12px;overflow:hidden}
+.plato img{display:block;width:100%;height:180px;object-fit:cover}
+.in{padding:14px}
+.top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.top h3{font-size:20px;min-width:0;overflow-wrap:anywhere}
+.precio{font-weight:600;color:var(--aji);white-space:nowrap;font-variant-numeric:tabular-nums}
+.meta{color:var(--mute);font-size:13px}
+pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0 10px}
+summary{cursor:pointer;margin-top:8px;font-weight:600}
+.acc{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.peligro{color:var(--mal)}
+.vacio{border:2px dashed var(--line);border-radius:12px;padding:18px;text-align:center;margin-bottom:12px}
+#nuevo{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));padding:14px 20px;font-weight:600;box-shadow:0 4px 14px #0004}
+dialog{width:min(560px,94vw);max-height:90vh;border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--fg);padding:18px}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dos>*{min-width:0}
+#aviso{color:var(--mal);min-height:1.5em;margin:8px 0}
+</style>
+<header><div class="w"><h1>Mi recetario</h1><p id="resumen">Mis platos, mis recetas y el menú de hoy</p></div></header>
+<main class="w">
+<div class="tabs" id="tabs"></div>
+<input id="buscar" type="search" placeholder="Buscar plato o ingrediente" aria-label="Buscar">
+<p id="aviso" role="status">Cargando…</p>
+<div id="lista"></div>
+<div class="acc"><button type="button" id="copia">Guardar copia de seguridad</button><button type="button" id="restaurar">Restaurar copia</button></div>
+<input id="archivo" type="file" accept=".json,application/json" hidden>
+<p class="meta">Tus platos se guardan solo en este celular. Haz una copia de vez en cuando.</p>
+</main>
+<button id="nuevo" class="pri" hidden>+ Nuevo plato</button>
+<dialog id="hoja">
+<form id="f">
+<h2 id="tit">Nuevo plato</h2>
+<label for="nombre">Nombre del plato</label><input id="nombre" required maxlength="80">
+<label for="cat">Tipo</label><select id="cat"><option>Entrada</option><option>Sopa</option><option selected>Segundo</option><option>Postre</option><option>Bebida</option><option>Otro</option></select>
+<div class="dos"><div><label for="costo">Costo (S/)</label><input id="costo" type="number" min="0" step="0.10" inputmode="decimal"></div>
+<div><label for="precio">Precio de venta (S/)</label><input id="precio" type="number" min="0" step="0.10" inputmode="decimal"></div></div>
+<label for="ing">Ingredientes (uno por línea)</label><textarea id="ing" rows="5" maxlength="4000"></textarea>
+<label for="prep">Preparación</label><textarea id="prep" rows="5" maxlength="6000"></textarea>
+<div id="zfoto"><label for="foto">Foto</label><input id="foto" type="file" accept="image/*"></div>
+<p id="err" class="peligro" role="alert"></p>
+<div class="acc"><button class="pri" id="guardar">Guardar plato</button><button type="button" id="cerrar">Cancelar</button></div>
+</form>
+</dialog>
+<script>
+(async()=>{
+const $=id=>document.getElementById(id);
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const FIL=["Todos","Menú de hoy","Entrada","Sopa","Segundo","Postre","Bebida","Otro"];
+let filtro="Todos",platos=[],editar=null,puede=false,listo=false,db=null,assets=null;
+const soles=n=>"S/ "+Number(n).toFixed(2);
+const btn=(t,fn,c)=>{const b=el("button",c,t);b.type="button";b.onclick=fn;return b};
+function tarjeta(p,ejemplo){
+  const a=el("article","plato");
+  if(p.foto){const i=el("img");i.src=p.foto;i.alt=p.nombre;a.append(i)}
+  const d=el("div","in"),top=el("div","top");
+  top.append(el("h3",null,p.nombre));
+  if(p.precio!=null)top.append(el("span","precio",soles(p.precio)));
+  let m=p.cat+(p.hoy?" · En el menú de hoy":"")+(ejemplo?" · Ejemplo, no está guardado":"");
+  if(puede||ejemplo){ if(p.costo!=null&&p.precio!=null)m+=" · Ganancia "+soles(p.precio-p.costo); }
+  d.append(top,el("div","meta",m));
+  const det=el("details");det.dataset.id=p.id||"";
+  det.append(el("summary",null,"Ver receta"),el("strong",null,"Ingredientes"),el("pre",null,p.ing||"Sin anotar"),el("strong",null,"Preparación"),el("pre",null,p.prep||"Sin anotar"));
+  d.append(det);
+  if(puede&&!ejemplo){
+    const acc=el("div","acc");
+    const hoy=btn(p.hoy?"Quitar del menú":"Poner en el menú",()=>escribir(()=>db.collection("platos").doc(p.id).update({hoy:!p.hoy})));
+    let seguro=false;
+    const bo=btn("Borrar",()=>{if(!seguro){seguro=true;bo.textContent="Toca otra vez para borrar";return}escribir(()=>db.collection("platos").doc(p.id).delete())},"peligro");
+    acc.append(hoy,btn("Editar",()=>abrir(p)),bo);d.append(acc);
+  }
+  a.append(d);return a;
+}
+function pintar(){
+  $("tabs").replaceChildren(...FIL.map(f=>{const b=btn(f,()=>{filtro=f;pintar()});b.setAttribute("aria-pressed",f===filtro);return b}));
+  if(!listo)return;
+  const q=$("buscar").value.trim().toLowerCase();
+  const v=platos.filter(p=>(filtro==="Todos"||(filtro==="Menú de hoy"?p.hoy:p.cat===filtro))&&(p.nombre+" "+(p.ing||"")).toLowerCase().includes(q));
+  const abiertos=new Set([...document.querySelectorAll("#lista details[open]")].map(d=>d.dataset.id));
+  const L=$("lista");L.replaceChildren(...v.map(p=>tarjeta(p)));
+  L.querySelectorAll("details").forEach(d=>d.open=abiertos.has(d.dataset.id));
+  if(!platos.length){
+    L.append(el("div","vacio",puede?"Aún no tienes platos. Toca «+ Nuevo plato» para guardar el primero.":"Todavía no hay platos."));
+    if(puede)L.append(tarjeta({nombre:"Ají de gallina",cat:"Segundo",precio:12,costo:6,ing:"Pechuga de gallina\nAjí amarillo\nPan y leche\nCebolla y ajo",prep:"Sancochar y deshilachar la gallina. Hacer el aderezo, agregar el pan remojado y la carne."},true));
+  }else if(!v.length)L.append(el("div","vacio",filtro==="Menú de hoy"?"Nada en el menú de hoy. Usa «Poner en el menú» en un plato.":"No hay platos con ese filtro."));
+  const n=platos.filter(p=>p.hoy).length;
+  $("resumen").textContent=platos.length+(platos.length===1?" plato":" platos")+" · "+n+" en el menú de hoy";
+}
+async function escribir(fn){try{$("aviso").textContent="";await fn()}catch(e){$("aviso").textContent="No se pudo guardar. Revisa tu internet e inténtalo otra vez."}}
+function abrir(p){
+  editar=p||null;$("f").reset();$("err").textContent="";
+  $("tit").textContent=p?"Editar plato":"Nuevo plato";
+  if(p)for(const k of ["nombre","cat","costo","precio","ing","prep"])$(k).value=p[k]??"";
+  $("zfoto").hidden=!assets;$("hoja").showModal();
+}
+async function achicar(file){
+  const img=await createImageBitmap(file),r=Math.min(1,1200/Math.max(img.width,img.height));
+  const c=el("canvas");c.width=img.width*r;c.height=img.height*r;
+  c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+  return new Promise(ok=>c.toBlob(ok,"image/jpeg",.82));
+}
+$("f").onsubmit=async e=>{
+  e.preventDefault();
+  if(!$("nombre").value.trim()){$("err").textContent="Escribe el nombre del plato.";return}
+  $("guardar").disabled=true;$("err").textContent="";
+  try{
+    const num=k=>$(k).value===""?null:Number($(k).value);
+    let foto=editar?.foto||null;
+    const file=$("foto").files[0];
+    if(file&&assets)foto=(await assets.upload(await achicar(file))).id;
+    const data={nombre:$("nombre").value.trim(),cat:$("cat").value,costo:num("costo"),precio:num("precio"),ing:$("ing").value,prep:$("prep").value,foto,hoy:editar?.hoy||false};
+    const id=editar?.id||Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+    await db.collection("platos").doc(id).set(data);
+    $("hoja").close();
+  }catch(x){$("err").textContent="No se pudo guardar. Revisa tu internet o prueba sin la foto."}
+  $("guardar").disabled=false;
+};
+$("cerrar").onclick=()=>$("hoja").close();
+$("nuevo").onclick=()=>abrir();
+$("buscar").oninput=pintar;
+let base,oyente;
+const pedir=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const almacen=m=>base.transaction("platos",m).objectStore("platos");
+async function cambio(fn){const t=base.transaction("platos","readwrite");fn(t.objectStore("platos"));await new Promise((ok,no)=>{t.oncomplete=ok;t.onerror=t.onabort=()=>no(t.error)});await avisar()}
+async function avisar(){const l=await pedir(almacen("readonly").getAll());oyente&&oyente({docs:l.map(x=>({id:x.id,data:()=>x}))})}
+async function abrirBase(){
+  const r=indexedDB.open("recetario",1);r.onupgradeneeded=()=>r.result.createObjectStore("platos",{keyPath:"id"});
+  base=await pedir(r);
+  return {collection:()=>({
+    onSnapshot(f,err){oyente=f;avisar().catch(err)},
+    doc:id=>({set:d=>cambio(s=>s.put({...d,id})),delete:()=>cambio(s=>s.delete(id)),
+      update:async d=>{const v=await pedir(almacen("readonly").get(id));await cambio(s=>s.put({...v,...d}))}})
+  })};
+}
+const fotos={upload:blob=>new Promise((ok,no)=>{const l=new FileReader();l.onload=()=>ok({id:l.result});l.onerror=no;l.readAsDataURL(blob)})};
+$("copia").onclick=()=>{
+  const a=el("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(platos)],{type:"application/json"}));
+  a.download="recetario-copia.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+};
+$("restaurar").onclick=()=>$("archivo").click();
+$("archivo").onchange=async()=>{
+  try{
+    const l=JSON.parse(await $("archivo").files[0].text());
+    if(!Array.isArray(l)||!l.every(p=>p&&typeof p.id==="string"&&typeof p.nombre==="string"&&(!p.foto||String(p.foto).startsWith("data:image/"))))throw 0;
+    await cambio(s=>l.forEach(p=>s.put(p)));$("aviso").textContent="Copia restaurada: "+l.length+" platos.";
+  }catch(x){$("aviso").textContent="Ese archivo no es una copia válida del recetario."}
+  $("archivo").value="";
+};
+pintar();
+const falla=()=>{$("aviso").textContent="No se pudo abrir tu recetario en este navegador."};
+try{db=await abrirBase()}catch(e){falla();return}
+puede=true;assets=fotos;
+navigator.storage?.persist?.();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
+db.collection("platos").onSnapshot(s=>{
+  $("aviso").textContent="";listo=true;
+  platos=s.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>a.nombre.localeCompare(b.nombre,"es"));
+  $("nuevo").hidden=!puede;pintar();
+},()=>{falla()});
+})();
+</script>
